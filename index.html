@@ -185,6 +185,39 @@
 
   .foot{margin-top:30px;color:var(--muted-2);font-size:12.5px;text-align:center;line-height:1.7}
   .foot b{color:var(--muted)}
+  .foot-actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+
+  /* Notice */
+  .notice{display:none;gap:12px;align-items:flex-start;margin-bottom:16px;
+    background:rgba(245,194,66,.1);border:1px solid var(--line-strong);color:#ffe9b0;
+    border-radius:16px;padding:13px 15px;font-size:13.5px;font-weight:650;line-height:1.6}
+  .notice.show{display:flex}
+  .notice span{flex:1}
+  .notice-close{flex:0 0 auto;border:1px solid var(--line-strong);background:transparent;color:var(--gold);
+    border-radius:9px;padding:5px 10px;font-size:12px;font-weight:800;min-height:32px}
+
+  .progress-week{display:block;color:var(--muted-2);font-size:12px;font-weight:700;margin-top:2px}
+  .pill.warn{border-color:rgba(255,122,107,.45);color:#ffc4bc}
+  .pill.warn b{color:#ffd9d3}
+  .msg{display:none}
+  .msg .undo-btn{margin-left:10px;border:1px solid currentColor;background:transparent;color:inherit;
+    border-radius:8px;padding:3px 10px;font-weight:900;font-size:12.5px;min-height:30px}
+  .day-date{color:var(--muted-2);font-size:12px;font-weight:800}
+  .tag.example-tag{color:#111114;background:var(--gold);border-color:var(--gold)}
+  .tag.off-tag{color:#ffc4bc;border-color:rgba(255,122,107,.45);background:rgba(255,122,107,.1)}
+  .card-actions{gap:2px}
+  .card-btn{border:0;background:transparent;color:var(--muted-2);font-size:12px;font-weight:800;
+    padding:6px 8px;border-radius:8px;min-height:32px}
+  .card-btn:hover{color:var(--gold);background:var(--gold-soft)}
+  .card-btn.del:hover{color:var(--danger);background:rgba(255,122,107,.1)}
+  .archive-week{padding:14px 0;border-bottom:1px dashed var(--line)}
+  .archive-week:last-child{border-bottom:0;padding-bottom:2px}
+  .archive-week h3{margin:0 0 8px;font-size:15px;color:var(--gold)}
+  .archive-week ul{margin:0;padding:0;list-style:none;display:grid;gap:6px;font-size:13.5px;color:var(--muted)}
+  .archive-week b{color:var(--text)}
+  .archive-day{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:7px;
+    background:var(--gold-soft);color:var(--gold);font-weight:900;font-size:12px;margin-right:4px}
+  .archive-empty{color:var(--muted-2);margin:0;font-size:13px}
 
   @media (max-width:980px){
     .channels{grid-template-columns:repeat(2,1fr)}
@@ -231,7 +264,7 @@
       </div>
       <div class="progress-card" aria-label="이번 주 진행률">
         <div class="progress-head">
-          <span class="label">이번 주 진행률</span>
+          <span class="label">이번 주 진행률<span class="progress-week" id="progressWeek"></span></span>
           <span class="progress-pct" id="progressPct">0%</span>
         </div>
         <div class="bar" role="progressbar" aria-label="완료 비율" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressBarWrap">
@@ -241,10 +274,14 @@
           <span class="pill">전체 <b id="statTotal">0</b>개</span>
           <span class="pill">완료 <b id="statDone">0</b>개</span>
           <span class="pill">남음 <b id="statLeft">0</b>개</span>
+          <span class="pill">오늘 남음 <b id="statToday">0</b>개</span>
+          <span class="pill warn" id="statOverdueWrap" style="display:none">지난 요일 미완료 <b id="statOverdue">0</b>개</span>
         </div>
       </div>
     </div>
   </div>
+
+  <div class="notice" id="notice" role="status" aria-live="polite"></div>
 
   <section aria-labelledby="channelTitle">
     <div class="section-head">
@@ -278,9 +315,10 @@
             <span>소재 제목</span>
             <input type="text" id="inputTitle" maxlength="90" placeholder="예) 강릉 사장님, 프로필 첫 줄 이렇게 바꾸세요">
           </label>
-          <button type="submit" class="btn btn-primary">＋ 보드에 추가</button>
+          <button type="submit" class="btn btn-primary" id="submitBtn">＋ 보드에 추가</button>
         </div>
       </form>
+      <button type="button" class="btn btn-ghost btn-small" id="cancelEditBtn" style="display:none;margin-top:10px">수정 취소</button>
       <p class="form-hint" id="scheduleHint"></p>
       <div class="msg" id="formMsg" role="status" aria-live="polite"></div>
     </div>
@@ -290,21 +328,45 @@
     <div class="section-head">
       <div>
         <h2 id="boardTitle">요일별 보드</h2>
-        <p>왼쪽 네모를 눌러 완료 체크, 필요 없는 소재는 삭제하세요. 오늘 요일은 골드로 표시됩니다.</p>
+        <p>왼쪽 네모를 눌러 완료 체크하고, 수정 버튼으로 제목·채널·요일을 바꿀 수 있어요. 주가 바뀌면 완료 소재는 보관되고 미완료만 다음 주로 넘어갑니다.</p>
       </div>
     </div>
     <div class="toolbar" id="filterBar" aria-label="채널 필터"></div>
     <div class="board" id="board"></div>
   </section>
 
-  <p class="foot">
+  <section id="archiveSection" aria-labelledby="archiveTitle" style="display:none">
+    <div class="section-head">
+      <div>
+        <h2 id="archiveTitle">지난주 보관함</h2>
+        <p>최근 4주까지 보관해요. 미완료 소재는 새 주가 시작될 때 이번 주로 자동으로 넘어옵니다.</p>
+      </div>
+    </div>
+    <div class="panel"><div id="archiveBody"></div></div>
+  </section>
+
+  <div class="foot">
     <b>저장 방식</b> · 소재는 이 브라우저의 localStorage에만 저장되며 서버로 전송되지 않습니다.<br>
-    다른 기기와는 공유되지 않으니, 기기를 바꾸면 예시 소재부터 다시 시작됩니다.
-  </p>
+    다른 기기로 옮기려면 백업 파일을 내려받아 그 기기에서 불러오세요.
+    <div class="foot-actions">
+      <button type="button" class="btn btn-ghost btn-small" id="btnExport">백업 파일 내려받기</button>
+      <button type="button" class="btn btn-ghost btn-small" id="btnImport">백업 불러오기</button>
+      <button type="button" class="btn btn-ghost btn-small" id="btnReset">예시 소재로 되돌리기</button>
+    </div>
+    <input type="file" id="importFile" accept="application/json,.json" hidden aria-label="백업 파일 선택">
+  </div>
 </div>
 
 <script>
 "use strict";
+
+/* ============================================================
+   브링키 콘텐츠 캘린더 키트 v2
+   - 저장 키는 v1과 동일하게 유지하고, 값 형식만 v2 객체로 마이그레이션한다.
+     (v1: 소재 배열 / v2: {version, weekKey, items, archive})
+   - 주가 바뀌면 지난주 완료 소재는 보관(archive)하고,
+     미완료 소재만 이번 주로 가져온다. 예시 소재는 가져오지 않는다.
+   ============================================================ */
 
 /* ---------- 고정 데이터: 채널 일정 ---------- */
 var CHANNELS = [
@@ -313,8 +375,9 @@ var CHANNELS = [
     name: "유가이터",
     schedule: "주 2–3회",
     desc: "네이버 IT·육아 블로그. 요일은 주마다 유연하게 잡아요.",
-    days: [1, 3], /* 기본 추천 요일(화·목) - 예시 배치용 */
-    time: "자율"
+    days: [1, 3], /* 기본 추천 요일(화·목) */
+    time: "자율",
+    flexible: true
   },
   {
     id: "bring_key",
@@ -322,7 +385,8 @@ var CHANNELS = [
     schedule: "월·금 카드뉴스 / 수 릴스 · 09:00",
     desc: "브링키 공식 인스타그램. 강릉·영동권 사장님 대상.",
     days: [0, 2, 4],
-    time: "09:00"
+    time: "09:00",
+    formatByDay: { 0: "카드뉴스", 2: "릴스", 4: "카드뉴스" }
   },
   {
     id: "byulil",
@@ -352,24 +416,26 @@ var CHANNELS = [
 
 var DAYS = ["월요일", "화요일", "수요일", "목요일", "금요일", "토요일", "일요일"];
 var DAYS_SHORT = ["월", "화", "수", "목", "금", "토", "일"];
+var MAX_TITLE = 90;
+var MAX_ARCHIVE_WEEKS = 4;
 
-/* ---------- 예시 소재 (첫 실행 때만 탑재) ---------- */
-function seedItems() {
+/* ---------- 예시 소재 (첫 실행 때만 탑재, 전부 미완료) ---------- */
+function seedItems(now) {
+  var base = (now instanceof Date ? now : new Date()).getTime();
   var raw = [
-    /* channel, day(0=월), title, done */
-    ["bring_key",     0, "강릉 사장님, 인스타 프로필 첫 줄 딱 3가지만 바꾸세요", true],
-    ["byulil",        0, "밤마다 사라진 관아 쌀, 범인은 사또였다", true],
-    ["yugaeiter_lab", 0, "남자 피부타입 AI, 직접 돌려본 결과 숫자 공개", false],
-    ["yugaeiter",     1, "스마트폰 사진 백업, 아빠가 실제로 쓰는 설정 순서", false],
-    ["kikipop",       1, "키키팝 화요일 회차 소재 정하기", false],
-    ["bring_key",     2, "리뷰 답글, AI에게 딱 3가지만 알려주세요 (릴스)", true],
-    ["byulil",        2, "수요일 기담 회차: 마지막 3초 반전 점검", false],
-    ["yugaeiter_lab", 2, "제휴 링크 클릭, 일주일 실제 숫자 중간 공개", false],
-    ["yugaeiter",     3, "초등 아빠의 AI 활용, 숙제 도와줄 때 지킬 선 3가지", false],
-    ["bring_key",     4, "연말 예약 문의 DM, 답장 늦어 손님 놓치고 있지 않나요?", false],
-    ["byulil",        4, "금요일 기담 회차: 제목·첫 컷 자막 확정", false],
-    ["yugaeiter_lab", 4, "한 주 수익화 실험 결산, 된 것과 안 된 것", false],
-    ["kikipop",       5, "키키팝 토요일 회차 소재 정하기", false]
+    ["bring_key",     0, "카드뉴스 소재 정하기 — 프로필·소개글 점검 주제 고르기"],
+    ["byulil",        0, "기담 회차 소재와 마지막 반전 정하기"],
+    ["yugaeiter_lab", 0, "직접 해본 실험, 결과 숫자 정리하기"],
+    ["yugaeiter",     1, "IT 설정법 글 소재 고르기 — 단계별로 따라 할 수 있게"],
+    ["kikipop",       1, "화요일 회차 소재 정하기"],
+    ["bring_key",     2, "릴스 소재 정하기 — 리뷰 답글·DM 응대 주제 고르기"],
+    ["byulil",        2, "수요일 기담 회차 소재와 반전 정하기"],
+    ["yugaeiter_lab", 2, "실험 중간 숫자, 공개할 항목 정하기"],
+    ["yugaeiter",     3, "육아·초등 생활 글 소재 고르기"],
+    ["bring_key",     4, "카드뉴스 소재 정하기 — 예약·문의 응대 주제 고르기"],
+    ["byulil",        4, "금요일 기담 회차 소재와 반전 정하기"],
+    ["yugaeiter_lab", 4, "한 주 실험 결산, 된 것과 안 된 것 정리하기"],
+    ["kikipop",       5, "토요일 회차 소재 정하기"]
   ];
   return raw.map(function (r, i) {
     return {
@@ -377,69 +443,307 @@ function seedItems() {
       channel: r[0],
       day: r[1],
       title: r[2],
-      done: !!r[3],
-      createdAt: Date.now() - (raw.length - i) * 1000
+      done: false,
+      example: true,
+      createdAt: base - (raw.length - i) * 1000
     };
   });
 }
 
-/* ---------- 상태 + localStorage ---------- */
-var STORAGE_KEY = "bringkey-content-calendar-v1";
-var items = loadItems();
-var filterChannel = "all";
+/* v1 예시 소재 제목 — 마이그레이션 때 예시 표시를 붙이기 위한 대조용 */
+var V1_SEED_TITLES = [
+  "강릉 사장님, 인스타 프로필 첫 줄 딱 3가지만 바꾸세요",
+  "밤마다 사라진 관아 쌀, 범인은 사또였다",
+  "남자 피부타입 AI, 직접 돌려본 결과 숫자 공개",
+  "스마트폰 사진 백업, 아빠가 실제로 쓰는 설정 순서",
+  "키키팝 화요일 회차 소재 정하기",
+  "리뷰 답글, AI에게 딱 3가지만 알려주세요 (릴스)",
+  "수요일 기담 회차: 마지막 3초 반전 점검",
+  "제휴 링크 클릭, 일주일 실제 숫자 중간 공개",
+  "초등 아빠의 AI 활용, 숙제 도와줄 때 지킬 선 3가지",
+  "연말 예약 문의 DM, 답장 늦어 손님 놓치고 있지 않나요?",
+  "금요일 기담 회차: 제목·첫 컷 자막 확정",
+  "한 주 수익화 실험 결산, 된 것과 안 된 것",
+  "키키팝 토요일 회차 소재 정하기"
+];
 
-function loadItems() {
-  try {
-    var saved = localStorage.getItem(STORAGE_KEY);
-    if (saved === null) {
-      var seeded = seedItems();
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(seeded));
-      return seeded;
-    }
-    var parsed = JSON.parse(saved);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter(function (it) {
-      return it && typeof it.title === "string" &&
-        CHANNELS.some(function (c) { return c.id === it.channel; }) &&
-        typeof it.day === "number" && it.day >= 0 && it.day <= 6;
-    }).map(function (it) {
-      return {
-        id: String(it.id || makeId()),
-        channel: it.channel,
-        day: it.day,
-        title: it.title,
-        done: !!it.done,
-        createdAt: Number(it.createdAt) || Date.now()
-      };
-    });
-  } catch (e) {
-    return seedItems();
-  }
+/* ---------- 날짜 유틸 (로컬 시간 기준) ---------- */
+function mondayOf(date) {
+  var d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return d;
+}
+function dateKey(d) {
+  function p(n) { return (n < 10 ? "0" : "") + n; }
+  return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
+}
+function weekKeyOf(date) { return dateKey(mondayOf(date)); }
+function parseWeekKey(key) {
+  if (typeof key !== "string") return null;
+  var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key);
+  if (!m) return null;
+  var d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  if (dateKey(d) !== key) return null; /* 2026-02-31 같은 값 거르기 */
+  return mondayOf(d);
+}
+function todayIndex(now) {
+  return ((now instanceof Date ? now : new Date()).getDay() + 6) % 7;
+}
+function addDays(d, n) {
+  var c = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  c.setDate(c.getDate() + n);
+  return c;
 }
 
-function saveItems() {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
-  } catch (e) {
-    showMsg("저장에 실패했어요. 브라우저 저장 공간을 확인해 주세요.", false);
-  }
-}
-
+/* ---------- 소재 정규화: 깨진 값은 버리고, 중복 id는 새로 발급 ---------- */
 function makeId() {
   return "item-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
 }
-
 function channelById(id) {
   for (var i = 0; i < CHANNELS.length; i++) {
     if (CHANNELS[i].id === id) return CHANNELS[i];
   }
-  return CHANNELS[0];
+  return null;
+}
+function normalizeItems(raw) {
+  var items = [];
+  var seenIds = {};
+  var dropped = 0;
+  if (!Array.isArray(raw)) return { items: items, dropped: 0 };
+  raw.forEach(function (it) {
+    if (!it || typeof it !== "object") { dropped++; return; }
+    var title = typeof it.title === "string" ? it.title.trim() : "";
+    var dayOk = typeof it.day === "number" && isFinite(it.day) &&
+      Math.floor(it.day) === it.day && it.day >= 0 && it.day <= 6;
+    if (!title || !dayOk || !channelById(it.channel)) { dropped++; return; }
+    var id = typeof it.id === "string" && it.id ? it.id : makeId();
+    if (seenIds[id]) id = makeId(); /* 중복 id면 토글·삭제가 첫 항목만 잡는 문제 방지 */
+    seenIds[id] = true;
+    items.push({
+      id: id,
+      channel: it.channel,
+      day: it.day,
+      title: title.slice(0, MAX_TITLE),
+      done: !!it.done,
+      example: !!it.example,
+      createdAt: Number(it.createdAt) > 0 ? Number(it.createdAt) : Date.now()
+    });
+  });
+  return { items: items, dropped: dropped };
+}
+function normalizeArchive(raw) {
+  if (!Array.isArray(raw)) return [];
+  var out = [];
+  raw.forEach(function (entry) {
+    if (!entry || typeof entry !== "object") return;
+    var monday = parseWeekKey(entry.weekKey);
+    if (!monday) return;
+    out.push({
+      weekKey: dateKey(monday),
+      archivedAt: Number(entry.archivedAt) > 0 ? Number(entry.archivedAt) : Date.now(),
+      items: normalizeItems(entry.items).items
+    });
+  });
+  out.sort(function (a, b) { return a.weekKey < b.weekKey ? -1 : 1; });
+  return out.slice(-MAX_ARCHIVE_WEEKS);
 }
 
-/* 월요일=0 기준 오늘 요일 */
-function todayIndex() {
-  return (new Date().getDay() + 6) % 7;
+/* ---------- 상태 마이그레이션 (v1 배열 → v2 객체, 같은 저장 키) ---------- */
+function freshState(now) {
+  return { version: 2, weekKey: weekKeyOf(now), items: seedItems(now), archive: [] };
 }
+function migrateParsed(parsed, now) {
+  var notices = [];
+  if (Array.isArray(parsed)) {
+    /* v1 데이터: 기존 보드를 그대로 이번 주로 이어받는다 */
+    var norm = normalizeItems(parsed);
+    var items = norm.items;
+    var seedLike = items.filter(function (it) {
+      return /^seed-\d+$/.test(it.id) && V1_SEED_TITLES.indexOf(it.title) !== -1;
+    });
+    var untouchedSeed = items.length > 0 && seedLike.length === items.length;
+    seedLike.forEach(function (it) { it.example = true; });
+    if (untouchedSeed) {
+      /* v1 예시는 3개가 미리 '발행 완료'로 체크돼 있었다.
+         손대지 않은 예시 보드라면 그 체크를 풀어 실제 완료처럼 보이지 않게 한다. */
+      var preChecked = items.filter(function (it) { return it.done; }).length;
+      items.forEach(function (it) { it.done = false; });
+      notices.push("예시 소재에 미리 돼 있던 완료 체크" +
+        (preChecked ? " " + preChecked + "개" : "") +
+        "를 풀었어요. 실제로 발행한 소재만 다시 체크해 주세요. 예시 소재는 ‘예시 지우기’로 한 번에 비울 수 있어요.");
+    } else if (seedLike.length > 0) {
+      notices.push("기존 보드를 그대로 이어받았어요. 처음 예시 소재에는 ‘예시’ 표시를 붙여뒀으니, 필요 없으면 ‘예시 지우기’로 비워주세요.");
+    } else if (items.length > 0) {
+      notices.push("기존 보드를 그대로 이어받았어요. 이제 주가 바뀌면 완료 소재는 보관되고 미완료 소재만 다음 주로 넘어갑니다.");
+    }
+    if (norm.dropped > 0) {
+      notices.push("형식이 깨진 소재 " + norm.dropped + "개는 보드에서 제외했어요.");
+    }
+    return {
+      state: { version: 2, weekKey: weekKeyOf(now), items: items, archive: [] },
+      notices: notices
+    };
+  }
+  if (parsed && typeof parsed === "object" && parsed.version === 2) {
+    var monday = parseWeekKey(parsed.weekKey);
+    var norm2 = normalizeItems(parsed.items);
+    if (norm2.dropped > 0) {
+      notices.push("형식이 깨진 소재 " + norm2.dropped + "개는 보드에서 제외했어요.");
+    }
+    return {
+      state: {
+        version: 2,
+        weekKey: monday ? dateKey(monday) : weekKeyOf(now),
+        items: norm2.items,
+        archive: normalizeArchive(parsed.archive)
+      },
+      notices: notices
+    };
+  }
+  return null; /* 알 수 없는 형식 */
+}
+
+/* ---------- 주 넘김: 완료는 보관, 미완료만 이월, 예시는 버림 ---------- */
+function rolloverIfNeeded(state, now) {
+  var currentKey = weekKeyOf(now);
+  if (!state.weekKey || state.weekKey >= currentKey) {
+    return { state: state, changed: false, notice: null };
+  }
+  var doneItems = state.items.filter(function (it) { return it.done; });
+  var carried = state.items.filter(function (it) { return !it.done && !it.example; });
+  var droppedExamples = state.items.filter(function (it) { return !it.done && it.example; }).length;
+  var archive = state.archive.slice();
+  if (state.items.length > 0) {
+    archive.push({
+      weekKey: state.weekKey,
+      archivedAt: now.getTime(),
+      items: state.items
+    });
+    archive = archive.slice(-MAX_ARCHIVE_WEEKS);
+  }
+  var parts = ["새 주가 시작됐어요."];
+  if (doneItems.length > 0) parts.push("지난주 완료 " + doneItems.length + "개는 보관함에 넣었고");
+  if (carried.length > 0) parts.push("미완료 " + carried.length + "개는 이번 주로 가져왔어요.");
+  if (doneItems.length === 0 && carried.length === 0) parts.push("지난주 보드는 비어 있어 새로 시작합니다.");
+  if (droppedExamples > 0) parts.push("남아 있던 예시 소재 " + droppedExamples + "개는 정리했어요.");
+  return {
+    state: { version: 2, weekKey: currentKey, items: carried, archive: archive },
+    changed: true,
+    notice: parts.join(" ")
+  };
+}
+
+/* ---------- 정기 일정 슬롯 채우기 ---------- */
+function slotTitle(channel, day) {
+  if (channel.formatByDay && channel.formatByDay[day]) {
+    return channel.formatByDay[day] + " 소재 정하기";
+  }
+  if (channel.id === "yugaeiter") return "블로그 글 소재 정하기";
+  if (channel.id === "yugaeiter_lab") return "실험 결과 숫자 정리하기";
+  return DAYS_SHORT[day] + "요일 회차 소재 정하기";
+}
+function missingSlots(items, now) {
+  var base = (now instanceof Date ? now : new Date()).getTime();
+  var out = [];
+  CHANNELS.forEach(function (c) {
+    c.days.forEach(function (day) {
+      var exists = items.some(function (it) { return it.channel === c.id && it.day === day; });
+      if (!exists) {
+        out.push({
+          id: makeId(),
+          channel: c.id,
+          day: day,
+          title: slotTitle(c, day),
+          done: false,
+          example: false,
+          createdAt: base + out.length
+        });
+      }
+    });
+  });
+  return out;
+}
+function isDuplicate(items, cand, excludeId) {
+  var title = cand.title.trim().replace(/\s+/g, " ");
+  return items.some(function (it) {
+    return it.id !== excludeId && it.channel === cand.channel && it.day === cand.day &&
+      it.title.trim().replace(/\s+/g, " ") === title;
+  });
+}
+function isOffSchedule(item) {
+  var c = channelById(item.channel);
+  if (!c || c.flexible) return false;
+  return c.days.indexOf(item.day) === -1;
+}
+
+/* ---------- 저장소 ---------- */
+var STORAGE_KEY = "bringkey-content-calendar-v1"; /* v1과 동일 — 바꾸면 기존 데이터가 사라진다 */
+var CORRUPT_BACKUP_KEY = STORAGE_KEY + "-corrupt-backup";
+var storageOk = true;
+var lastSavedRaw = null;
+
+function saveState() {
+  if (!storageOk) return false;
+  try {
+    lastSavedRaw = JSON.stringify(state);
+    localStorage.setItem(STORAGE_KEY, lastSavedRaw);
+    return true;
+  } catch (e) {
+    showMsg("저장에 실패했어요. 브라우저 저장 공간을 확인해 주세요. 지금 화면의 내용은 새로고침하면 사라질 수 있어요.", false);
+    return false;
+  }
+}
+
+function loadState() {
+  var now = new Date();
+  var raw = null;
+  try {
+    raw = localStorage.getItem(STORAGE_KEY);
+  } catch (e) {
+    storageOk = false;
+    return {
+      state: freshState(now),
+      notices: ["이 브라우저에서는 저장 공간을 쓸 수 없어 소재가 저장되지 않아요. 시크릿 모드인지, 저장 공간이 꽉 찼는지 확인해 주세요."]
+    };
+  }
+  if (raw === null) {
+    var fresh = freshState(now);
+    return {
+      state: fresh,
+      notices: ["처음 오셨네요. 아래 소재는 전부 ‘예시’예요. 수정 버튼으로 고치거나, ‘예시 지우기’로 비우고 ‘정기 일정 슬롯 채우기’부터 시작해 보세요."]
+    };
+  }
+  lastSavedRaw = raw;
+  var parsed = null;
+  try { parsed = JSON.parse(raw); } catch (e) { parsed = undefined; }
+  var migrated = parsed === undefined ? null : migrateParsed(parsed, now);
+  if (!migrated) {
+    /* 깨진 데이터는 지우지 않고 백업 키에 남긴 뒤 새로 시작한다 */
+    try { localStorage.setItem(CORRUPT_BACKUP_KEY, raw); } catch (e) { /* 백업 실패는 무시 */ }
+    return {
+      state: freshState(now),
+      notices: ["저장된 보드 형식이 깨져 있어 예시 소재로 새로 시작했어요. 원본은 백업으로 남겨뒀으니, 필요하면 백업 불러오기로 복구를 시도할 수 있어요."]
+    };
+  }
+  var rolled = rolloverIfNeeded(migrated.state, now);
+  var notices = migrated.notices.slice();
+  if (rolled.notice) notices.push(rolled.notice);
+  return { state: rolled.state, notices: notices };
+}
+
+/* ---------- 화면 상태 ---------- */
+var loaded = loadState();
+var state = loaded.state;
+var items = state.items;
+var filterChannel = "all";
+var editingId = null;
+var dayTouched = false;
+var archiveOpen = false;
+var undoSnapshot = null;
+var lastKnownDateKey = dateKey(new Date());
+
+function syncItems() { items = state.items; }
+function commit() { syncItems(); saveState(); }
 
 function esc(s) {
   return String(s)
@@ -447,44 +751,93 @@ function esc(s) {
     .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 
-/* ---------- 렌더링 ---------- */
 var el = {
   weekLabel: document.getElementById("weekLabel"),
   progressPct: document.getElementById("progressPct"),
   progressBar: document.getElementById("progressBar"),
   progressBarWrap: document.getElementById("progressBarWrap"),
+  progressWeek: document.getElementById("progressWeek"),
   statTotal: document.getElementById("statTotal"),
   statDone: document.getElementById("statDone"),
   statLeft: document.getElementById("statLeft"),
+  statToday: document.getElementById("statToday"),
+  statOverdueWrap: document.getElementById("statOverdueWrap"),
+  statOverdue: document.getElementById("statOverdue"),
+  notice: document.getElementById("notice"),
   channelGrid: document.getElementById("channelGrid"),
   filterBar: document.getElementById("filterBar"),
   board: document.getElementById("board"),
+  archiveSection: document.getElementById("archiveSection"),
+  archiveBody: document.getElementById("archiveBody"),
+  addTitle: document.getElementById("addTitle"),
   inputChannel: document.getElementById("inputChannel"),
   inputDay: document.getElementById("inputDay"),
   inputTitle: document.getElementById("inputTitle"),
   scheduleHint: document.getElementById("scheduleHint"),
   formMsg: document.getElementById("formMsg"),
-  addForm: document.getElementById("addForm")
+  addForm: document.getElementById("addForm"),
+  submitBtn: document.getElementById("submitBtn"),
+  cancelEditBtn: document.getElementById("cancelEditBtn"),
+  importFile: document.getElementById("importFile")
 };
 
-function renderWeekLabel() {
-  var now = new Date();
-  var monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - todayIndex());
-  var sunday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6);
-  function fmt(d) { return (d.getMonth() + 1) + "월 " + d.getDate() + "일"; }
-  el.weekLabel.textContent = fmt(monday) + " – " + fmt(sunday);
+/* ---------- 알림 / 되돌리기 ---------- */
+function showNotice(text) {
+  if (!text) return;
+  el.notice.innerHTML = "<span>" + esc(text) + "</span>" +
+    '<button type="button" class="notice-close" id="noticeClose" aria-label="알림 닫기">닫기</button>';
+  el.notice.className = "notice show";
+}
+function hideNotice() {
+  el.notice.className = "notice";
+  el.notice.innerHTML = "";
+}
+
+var msgTimer = null;
+function showMsg(text, ok, withUndo) {
+  el.formMsg.innerHTML = "<span>" + esc(text) + "</span>" +
+    (withUndo ? '<button type="button" class="undo-btn" id="msgUndo">되돌리기</button>' : "");
+  el.formMsg.className = "msg show " + (ok ? "ok" : "err");
+  clearTimeout(msgTimer);
+  msgTimer = setTimeout(function () {
+    el.formMsg.className = "msg";
+    el.formMsg.innerHTML = "";
+    undoSnapshot = null;
+  }, withUndo ? 9000 : 3600);
+}
+function snapshotForUndo() {
+  undoSnapshot = JSON.parse(JSON.stringify(state));
+}
+
+/* ---------- 렌더링 ---------- */
+function weekRangeText() {
+  var monday = parseWeekKey(state.weekKey) || mondayOf(new Date());
+  var sunday = addDays(monday, 6);
+  function fmt(d, withYear) {
+    return (withYear ? d.getFullYear() + "년 " : "") + (d.getMonth() + 1) + "월 " + d.getDate() + "일";
+  }
+  var crossYear = monday.getFullYear() !== sunday.getFullYear();
+  return fmt(monday, crossYear) + " – " + fmt(sunday, crossYear);
 }
 
 function renderProgress() {
+  var today = todayIndex();
   var total = items.length;
   var done = items.filter(function (it) { return it.done; }).length;
   var pct = total === 0 ? 0 : Math.round((done / total) * 100);
+  var todayLeft = items.filter(function (it) { return it.day === today && !it.done; }).length;
+  var overdue = items.filter(function (it) { return it.day < today && !it.done; }).length;
+  el.weekLabel.textContent = weekRangeText();
+  el.progressWeek.textContent = weekRangeText();
   el.progressPct.textContent = pct + "%";
   el.progressBar.style.width = pct + "%";
   el.progressBarWrap.setAttribute("aria-valuenow", String(pct));
   el.statTotal.textContent = String(total);
   el.statDone.textContent = String(done);
   el.statLeft.textContent = String(total - done);
+  el.statToday.textContent = String(todayLeft);
+  el.statOverdue.textContent = String(overdue);
+  el.statOverdueWrap.style.display = overdue > 0 ? "" : "none";
 }
 
 function renderChannels() {
@@ -492,7 +845,8 @@ function renderChannels() {
     var list = items.filter(function (it) { return it.channel === c.id; });
     var done = list.filter(function (it) { return it.done; }).length;
     var active = filterChannel === c.id ? " active" : "";
-    return '<button type="button" class="channel' + active + '" data-channel="' + c.id + '" aria-pressed="' + (filterChannel === c.id) + '">' +
+    return '<button type="button" class="channel' + active + '" data-channel="' + c.id +
+      '" data-focus-key="channel:' + c.id + '" aria-pressed="' + (filterChannel === c.id) + '">' +
       "<h3><span class=\"dot\"></span>" + esc(c.name) + "</h3>" +
       '<div class="sched">' + esc(c.schedule) + "</div>" +
       '<div class="desc">' + esc(c.desc) + "</div>" +
@@ -505,11 +859,20 @@ function renderFilters() {
   var chips = [{ id: "all", name: "전체 채널" }].concat(CHANNELS);
   var html = chips.map(function (c) {
     var active = filterChannel === c.id ? " active" : "";
-    return '<button type="button" class="chip' + active + '" data-filter="' + c.id + '">' + esc(c.name) + "</button>";
+    return '<button type="button" class="chip' + active + '" data-filter="' + c.id +
+      '" data-focus-key="filter:' + c.id + '" aria-pressed="' + (filterChannel === c.id) + '">' +
+      esc(c.name) + "</button>";
   }).join("");
+  var hasExamples = items.some(function (it) { return it.example; });
   html += '<span class="spacer"></span>' +
-    '<button type="button" class="btn btn-ghost btn-small" id="btnReset">예시 소재로 되돌리기</button>' +
-    '<button type="button" class="btn btn-ghost btn-small" id="btnClearDone">완료 소재 비우기</button>';
+    '<button type="button" class="btn btn-ghost btn-small" id="btnToday">오늘 요일 보기</button>' +
+    '<button type="button" class="btn btn-ghost btn-small" id="btnSlots">정기 일정 슬롯 채우기</button>' +
+    (hasExamples ? '<button type="button" class="btn btn-ghost btn-small" id="btnClearExamples">예시 지우기</button>' : "") +
+    '<button type="button" class="btn btn-ghost btn-small" id="btnClearDone">완료 소재 비우기</button>' +
+    (state.archive.length > 0
+      ? '<button type="button" class="btn btn-ghost btn-small" id="btnArchive" aria-expanded="' + archiveOpen + '">' +
+        (archiveOpen ? "지난주 보관 닫기" : "지난주 보관 보기") + "</button>"
+      : "");
   el.filterBar.innerHTML = html;
 }
 
@@ -518,10 +881,28 @@ function visibleItems() {
   return items.filter(function (it) { return it.channel === filterChannel; });
 }
 
+function cardTags(it) {
+  var c = channelById(it.channel);
+  var tags = ['<span class="tag channel-tag">' + esc(c.name) + "</span>"];
+  if (it.example) tags.push('<span class="tag example-tag">예시</span>');
+  if (c.formatByDay && c.formatByDay[it.day]) {
+    tags.push('<span class="tag">' + esc(c.formatByDay[it.day]) + "</span>");
+  }
+  if (isOffSchedule(it)) {
+    tags.push('<span class="tag off-tag">정기 일정 외 요일</span>');
+  } else {
+    tags.push('<span class="tag">' + esc(c.time) + "</span>");
+  }
+  if (it.done) tags.push('<span class="tag">발행 완료</span>');
+  return tags.join("");
+}
+
 function renderBoard() {
   var today = todayIndex();
+  var monday = parseWeekKey(state.weekKey) || mondayOf(new Date());
   var visible = visibleItems();
   el.board.innerHTML = DAYS.map(function (dayName, dayIdx) {
+    var date = addDays(monday, dayIdx);
     var dayItems = visible
       .filter(function (it) { return it.day === dayIdx; })
       .sort(function (a, b) {
@@ -532,25 +913,28 @@ function renderBoard() {
     var cards = dayItems.length === 0
       ? '<div class="empty">아직 소재가 없어요</div>'
       : dayItems.map(function (it) {
-          var c = channelById(it.channel);
           return '<article class="card' + (it.done ? " done" : "") + '">' +
             '<div class="card-top">' +
-              '<button type="button" class="check" data-action="toggle" data-id="' + esc(it.id) + '" aria-label="' + (it.done ? "완료 취소" : "완료 체크") + ": " + esc(it.title) + '">' + (it.done ? "✓" : "") + "</button>" +
+              '<button type="button" class="check" data-action="toggle" data-id="' + esc(it.id) +
+                '" data-focus-key="toggle:' + esc(it.id) + '" aria-pressed="' + it.done +
+                '" aria-label="' + (it.done ? "완료 취소" : "완료 체크") + ": " + esc(it.title) + '">' +
+                (it.done ? "✓" : "") + "</button>" +
               '<div class="card-title">' + esc(it.title) + "</div>" +
             "</div>" +
-            '<div class="card-meta">' +
-              '<span class="tag channel-tag">' + esc(c.name) + "</span>" +
-              '<span class="tag">' + esc(c.time) + "</span>" +
-              (it.done ? '<span class="tag">발행 완료</span>' : "") +
-            "</div>" +
+            '<div class="card-meta">' + cardTags(it) + "</div>" +
             '<div class="card-actions">' +
-              '<button type="button" class="del" data-action="delete" data-id="' + esc(it.id) + '" aria-label="삭제: ' + esc(it.title) + '">삭제</button>' +
+              '<button type="button" class="card-btn" data-action="edit" data-id="' + esc(it.id) +
+                '" data-focus-key="edit:' + esc(it.id) + '" aria-label="수정: ' + esc(it.title) + '">수정</button>' +
+              '<button type="button" class="card-btn del" data-action="delete" data-id="' + esc(it.id) +
+                '" data-focus-key="delete:' + esc(it.id) + '" aria-label="삭제: ' + esc(it.title) + '">삭제</button>' +
             "</div>" +
           "</article>";
         }).join("");
-    return '<div class="day' + (dayIdx === today ? " today" : "") + '">' +
+    return '<div class="day' + (dayIdx === today ? " today" : "") + '" id="day-' + dayIdx + '">' +
       '<div class="day-head">' +
-        '<span class="day-name">' + dayName + (dayIdx === today ? '<span class="today-tag">오늘</span>' : "") + "</span>" +
+        '<span class="day-name">' + dayName +
+          ' <span class="day-date">' + (date.getMonth() + 1) + "/" + date.getDate() + "</span>" +
+          (dayIdx === today ? '<span class="today-tag">오늘</span>' : "") + "</span>" +
         '<span class="day-count">' + doneCount + "/" + dayItems.length + "</span>" +
       "</div>" +
       '<div class="cards">' + cards + "</div>" +
@@ -558,12 +942,44 @@ function renderBoard() {
   }).join("");
 }
 
-function renderAll() {
-  renderWeekLabel();
+function renderArchive() {
+  if (!archiveOpen || state.archive.length === 0) {
+    el.archiveSection.style.display = "none";
+    el.archiveBody.innerHTML = "";
+    return;
+  }
+  el.archiveSection.style.display = "";
+  el.archiveBody.innerHTML = state.archive.slice().reverse().map(function (entry) {
+    var monday = parseWeekKey(entry.weekKey);
+    var sunday = monday ? addDays(monday, 6) : null;
+    var label = monday
+      ? (monday.getMonth() + 1) + "월 " + monday.getDate() + "일 – " +
+        (sunday.getMonth() + 1) + "월 " + sunday.getDate() + "일"
+      : entry.weekKey;
+    var rows = entry.items.slice()
+      .sort(function (a, b) { return a.day - b.day || a.createdAt - b.createdAt; })
+      .map(function (it) {
+        var c = channelById(it.channel);
+        return '<li><span class="archive-day">' + DAYS_SHORT[it.day] + "</span> " +
+          "<b>" + esc(c ? c.name : it.channel) + "</b> " + esc(it.title) +
+          (it.done ? ' <span class="tag">발행 완료</span>' : ' <span class="tag off-tag">미완료</span>') +
+          "</li>";
+      }).join("");
+    return '<div class="archive-week"><h3>' + esc(label) + " 주</h3>" +
+      (rows ? "<ul>" + rows + "</ul>" : '<p class="archive-empty">소재가 없었어요.</p>') + "</div>";
+  }).join("");
+}
+
+function renderAll(focusKey) {
   renderProgress();
   renderChannels();
   renderFilters();
   renderBoard();
+  renderArchive();
+  if (focusKey && document.querySelector) {
+    var target = document.querySelector('[data-focus-key="' + focusKey.replace(/"/g, "") + '"]');
+    if (target && target.focus) target.focus();
+  }
 }
 
 /* ---------- 폼 ---------- */
@@ -579,80 +995,147 @@ function fillFormOptions() {
 }
 
 function updateScheduleHint() {
-  var c = channelById(el.inputChannel.value);
+  var c = channelById(el.inputChannel.value) || CHANNELS[0];
   var dayText = c.days.map(function (d) { return DAYS_SHORT[d]; }).join("·");
-  if (c.id === "yugaeiter") {
-    el.scheduleHint.innerHTML = "<b>" + esc(c.name) + "</b>는 " + esc(c.schedule) + " 발행해요. 예시는 화·목에 넣어뒀으니 편한 요일로 바꿔도 됩니다.";
+  if (c.flexible) {
+    el.scheduleHint.innerHTML = "<b>" + esc(c.name) + "</b>는 " + esc(c.schedule) +
+      " 발행해요. 기본은 화·목으로 잡아뒀으니 편한 요일로 바꿔도 됩니다.";
   } else {
-    el.scheduleHint.innerHTML = "<b>" + esc(c.name) + "</b> 정기 일정은 <b>" + esc(c.schedule) + "</b> (" + dayText + "요일)입니다. 다른 요일에 넣어도 보드에는 그대로 표시돼요.";
+    el.scheduleHint.innerHTML = "<b>" + esc(c.name) + "</b> 정기 일정은 <b>" + esc(c.schedule) +
+      "</b> (" + dayText + "요일)입니다. 다른 요일에 넣으면 ‘정기 일정 외 요일’로 표시돼요.";
   }
 }
 
-var msgTimer = null;
-function showMsg(text, ok) {
-  el.formMsg.textContent = text;
-  el.formMsg.className = "msg show " + (ok ? "ok" : "err");
-  clearTimeout(msgTimer);
-  msgTimer = setTimeout(function () { el.formMsg.className = "msg"; }, 3600);
+function setEditing(item) {
+  editingId = item ? item.id : null;
+  el.addTitle.textContent = item ? "소재 수정" : "소재 추가";
+  el.submitBtn.textContent = item ? "수정 저장" : "＋ 보드에 추가";
+  el.cancelEditBtn.style.display = item ? "" : "none";
+  if (item) {
+    el.inputChannel.value = item.channel;
+    el.inputDay.value = String(item.day);
+    el.inputTitle.value = item.title;
+    dayTouched = true; /* 수정 중에는 채널을 바꿔도 요일을 멋대로 바꾸지 않는다 */
+    updateScheduleHint();
+    el.inputTitle.focus();
+    if (el.inputTitle.scrollIntoView) {
+      el.inputTitle.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }
 }
 
 el.addForm.addEventListener("submit", function (e) {
   e.preventDefault();
-  var title = el.inputTitle.value.trim();
+  var title = el.inputTitle.value.trim().replace(/\s+/g, " ");
   if (!title) {
     showMsg("소재 제목을 입력해 주세요.", false);
     el.inputTitle.focus();
     return;
   }
-  var item = {
-    id: makeId(),
+  var cand = {
     channel: el.inputChannel.value,
     day: Number(el.inputDay.value),
-    title: title,
+    title: title
+  };
+  if (isDuplicate(items, cand, editingId)) {
+    showMsg("같은 채널·요일에 똑같은 제목의 소재가 이미 있어요.", false);
+    return;
+  }
+  if (editingId) {
+    var idx = items.findIndex(function (it) { return it.id === editingId; });
+    if (idx === -1) {
+      setEditing(null);
+      showMsg("수정하려던 소재가 이미 없어졌어요.", false);
+      return;
+    }
+    items[idx].channel = cand.channel;
+    items[idx].day = cand.day;
+    items[idx].title = cand.title;
+    items[idx].example = false; /* 직접 고친 소재는 더 이상 예시가 아니다 */
+    commit();
+    setEditing(null);
+    el.inputTitle.value = "";
+    dayTouched = false;
+    if (filterChannel !== "all" && filterChannel !== cand.channel) filterChannel = "all";
+    renderAll();
+    showMsg("소재를 수정했어요.", true);
+    return;
+  }
+  var item = {
+    id: makeId(),
+    channel: cand.channel,
+    day: cand.day,
+    title: cand.title,
     done: false,
+    example: false,
     createdAt: Date.now()
   };
   items.push(item);
-  saveItems();
+  commit();
   el.inputTitle.value = "";
-  /* 방금 넣은 소재가 필터에 가려지지 않게 전체 보기로 전환 */
+  dayTouched = false;
   if (filterChannel !== "all" && filterChannel !== item.channel) filterChannel = "all";
   renderAll();
   showMsg(DAYS[item.day] + " · " + channelById(item.channel).name + " 보드에 추가했어요.", true);
   el.inputTitle.focus();
 });
 
+el.cancelEditBtn.addEventListener("click", function () {
+  setEditing(null);
+  el.inputTitle.value = "";
+  dayTouched = false;
+  showMsg("수정을 취소했어요.", true);
+});
+
 el.inputChannel.addEventListener("change", function () {
   var c = channelById(el.inputChannel.value);
-  /* 정기 요일이 있는 채널은 가장 가까운 정기 요일을 기본값으로 제안 */
-  if (c.id !== "yugaeiter") {
+  /* 요일을 직접 고른 뒤에는 채널을 바꿔도 요일을 덮어쓰지 않는다 */
+  if (c && !c.flexible && !dayTouched) {
     var today = todayIndex();
     var next = c.days.filter(function (d) { return d >= today; })[0];
     el.inputDay.value = String(next === undefined ? c.days[0] : next);
   }
   updateScheduleHint();
 });
+el.inputDay.addEventListener("change", function () { dayTouched = true; });
 
-/* ---------- 보드/필터 클릭 (이벤트 위임) ---------- */
+/* ---------- 클릭 처리 (이벤트 위임) ---------- */
 document.addEventListener("click", function (e) {
   var t = e.target;
+  if (!t || !t.closest) return;
+  var focusKeyEl = t.closest("[data-focus-key]");
+  var focusKey = focusKeyEl ? focusKeyEl.getAttribute("data-focus-key") : null;
 
-  var channelBtn = t.closest ? t.closest("[data-channel]") : null;
+  if (t.id === "noticeClose") { hideNotice(); return; }
+
+  if (t.id === "msgUndo") {
+    if (undoSnapshot) {
+      state = undoSnapshot;
+      undoSnapshot = null;
+      commit();
+      setEditing(null);
+      renderAll();
+      showMsg("되돌렸어요.", true);
+    }
+    return;
+  }
+
+  var channelBtn = t.closest("[data-channel]");
   if (channelBtn) {
     var cid = channelBtn.getAttribute("data-channel");
     filterChannel = filterChannel === cid ? "all" : cid;
-    renderAll();
+    renderAll(focusKey);
     return;
   }
 
-  var filterBtn = t.closest ? t.closest("[data-filter]") : null;
+  var filterBtn = t.closest("[data-filter]");
   if (filterBtn) {
     filterChannel = filterBtn.getAttribute("data-filter");
-    renderAll();
+    renderAll(focusKey);
     return;
   }
 
-  var actionBtn = t.closest ? t.closest("[data-action]") : null;
+  var actionBtn = t.closest("[data-action]");
   if (actionBtn) {
     var id = actionBtn.getAttribute("data-id");
     var action = actionBtn.getAttribute("data-action");
@@ -660,28 +1143,50 @@ document.addEventListener("click", function (e) {
     if (idx === -1) return;
     if (action === "toggle") {
       items[idx].done = !items[idx].done;
-      saveItems();
-      renderAll();
+      commit();
+      renderAll(focusKey);
+    } else if (action === "edit") {
+      setEditing(items[idx]);
     } else if (action === "delete") {
-      var removed = items[idx];
-      if (window.confirm("이 소재를 삭제할까요?\n\n" + removed.title)) {
-        items.splice(idx, 1);
-        saveItems();
-        renderAll();
-        showMsg("소재를 삭제했어요.", true);
-      }
+      snapshotForUndo();
+      var removed = items.splice(idx, 1)[0];
+      if (editingId === removed.id) setEditing(null);
+      commit();
+      renderAll();
+      showMsg("‘" + removed.title + "’ 소재를 삭제했어요.", true, true);
     }
     return;
   }
 
-  if (t.id === "btnReset") {
-    if (window.confirm("지금 보드를 비우고 예시 소재로 되돌릴까요?\n입력해 둔 소재는 사라집니다.")) {
-      items = seedItems();
-      filterChannel = "all";
-      saveItems();
-      renderAll();
-      showMsg("예시 소재로 되돌렸어요.", true);
+  if (t.id === "btnToday") {
+    var dayEl = document.getElementById("day-" + todayIndex());
+    if (dayEl && dayEl.scrollIntoView) {
+      dayEl.scrollIntoView({ behavior: "smooth", block: "start" });
     }
+    return;
+  }
+
+  if (t.id === "btnSlots") {
+    var slots = missingSlots(items, new Date());
+    if (slots.length === 0) {
+      showMsg("정기 일정 슬롯이 이미 다 차 있어요.", false);
+      return;
+    }
+    snapshotForUndo();
+    state.items = items.concat(slots);
+    commit();
+    renderAll();
+    showMsg("빈 정기 일정 " + slots.length + "칸을 채웠어요. 수정 버튼으로 제목을 바꿔 주세요.", true, true);
+    return;
+  }
+
+  if (t.id === "btnClearExamples") {
+    var exampleCount = items.filter(function (it) { return it.example; }).length;
+    snapshotForUndo();
+    state.items = items.filter(function (it) { return !it.example; });
+    commit();
+    renderAll();
+    showMsg("예시 소재 " + exampleCount + "개를 지웠어요.", true, true);
     return;
   }
 
@@ -691,18 +1196,145 @@ document.addEventListener("click", function (e) {
       showMsg("비울 완료 소재가 없어요.", false);
       return;
     }
-    if (window.confirm("완료한 소재 " + doneCount + "개를 보드에서 비울까요?")) {
-      items = items.filter(function (it) { return !it.done; });
-      saveItems();
+    snapshotForUndo();
+    state.items = items.filter(function (it) { return !it.done; });
+    commit();
+    renderAll();
+    showMsg("완료 소재 " + doneCount + "개를 비웠어요.", true, true);
+    return;
+  }
+
+  if (t.id === "btnArchive") {
+    archiveOpen = !archiveOpen;
+    renderAll();
+    if (archiveOpen && el.archiveSection.scrollIntoView) {
+      el.archiveSection.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+    return;
+  }
+
+  if (t.id === "btnExport") { exportBackup(); return; }
+  if (t.id === "btnImport") { el.importFile.click(); return; }
+
+  if (t.id === "btnReset") {
+    if (window.confirm("지금 보드를 비우고 예시 소재로 되돌릴까요?\n지난주 보관함은 그대로 남고, 되돌리기로 복구할 수도 있어요.")) {
+      snapshotForUndo();
+      state.items = seedItems(new Date());
+      filterChannel = "all";
+      setEditing(null);
+      commit();
       renderAll();
-      showMsg("완료 소재를 비웠어요. 새 주를 시작하세요.", true);
+      showMsg("예시 소재로 되돌렸어요.", true, true);
     }
   }
 });
 
+/* ---------- 백업 내보내기 / 불러오기 ---------- */
+function exportBackup() {
+  try {
+    var blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = "bringkey-content-calendar-" + dateKey(new Date()) + ".json";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    showMsg("백업 파일을 내려받았어요. 다른 기기에서 ‘백업 불러오기’로 이어받을 수 있어요.", true);
+  } catch (e) {
+    showMsg("백업 파일을 만들지 못했어요.", false);
+  }
+}
+
+el.importFile.addEventListener("change", function () {
+  var file = el.importFile.files && el.importFile.files[0];
+  el.importFile.value = "";
+  if (!file) return;
+  var reader = new FileReader();
+  reader.onload = function () {
+    var parsed = null;
+    try { parsed = JSON.parse(String(reader.result)); } catch (e) { parsed = undefined; }
+    var migrated = parsed === undefined ? null : migrateParsed(parsed, new Date());
+    if (!migrated) {
+      showMsg("이 파일은 콘텐츠 캘린더 백업 형식이 아니에요.", false);
+      return;
+    }
+    var incoming = migrated.state;
+    var msg = "백업을 불러오면 지금 보드가 파일 내용으로 바뀝니다.\n" +
+      "파일 속 소재 " + incoming.items.length + "개, 지난주 보관 " + incoming.archive.length + "주가 들어 있어요.\n계속할까요?";
+    if (!window.confirm(msg)) return;
+    snapshotForUndo();
+    /* 옛날 백업을 불러와도 바로 주 넘김이 일어나지 않게 이번 주로 맞춘다 */
+    incoming.weekKey = weekKeyOf(new Date());
+    state = incoming;
+    filterChannel = "all";
+    setEditing(null);
+    commit();
+    renderAll();
+    showMsg("백업을 불러왔어요.", true, true);
+  };
+  reader.onerror = function () { showMsg("파일을 읽지 못했어요.", false); };
+  reader.readAsText(file);
+});
+
+/* ---------- 다른 탭 동기화 + 자정 넘김 ---------- */
+window.addEventListener("storage", function (e) {
+  if (e.key !== STORAGE_KEY || !e.newValue || e.newValue === lastSavedRaw) return;
+  var parsed = null;
+  try { parsed = JSON.parse(e.newValue); } catch (err) { return; }
+  var migrated = migrateParsed(parsed, new Date());
+  if (!migrated) return;
+  var rolled = rolloverIfNeeded(migrated.state, new Date());
+  state = rolled.state;
+  lastSavedRaw = e.newValue;
+  syncItems();
+  setEditing(null);
+  renderAll();
+  showMsg("다른 탭에서 바뀐 내용을 불러왔어요.", true);
+});
+
+function checkDateChange() {
+  var now = new Date();
+  var key = dateKey(now);
+  if (key === lastKnownDateKey) return;
+  lastKnownDateKey = key;
+  var rolled = rolloverIfNeeded(state, now);
+  if (rolled.changed) {
+    state = rolled.state;
+    commit();
+    if (rolled.notice) showNotice(rolled.notice);
+  }
+  renderAll();
+}
+setInterval(checkDateChange, 60000);
+document.addEventListener("visibilitychange", function () {
+  if (!document.hidden) checkDateChange();
+});
+
 /* ---------- 시작 ---------- */
 fillFormOptions();
+commit(); /* 마이그레이션·주 넘김 결과를 같은 키에 저장 */
 renderAll();
+if (loaded.notices.length > 0) showNotice(loaded.notices.join(" "));
+
+/* 테스트용 내보내기 (브라우저에서는 무시됨) */
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = {
+    CHANNELS: CHANNELS,
+    STORAGE_KEY: STORAGE_KEY,
+    seedItems: seedItems,
+    normalizeItems: normalizeItems,
+    migrateParsed: migrateParsed,
+    rolloverIfNeeded: rolloverIfNeeded,
+    missingSlots: missingSlots,
+    isDuplicate: isDuplicate,
+    isOffSchedule: isOffSchedule,
+    weekKeyOf: weekKeyOf,
+    parseWeekKey: parseWeekKey,
+    getState: function () { return state; }
+  };
+}
 </script>
 </body>
 </html>
